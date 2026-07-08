@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CROMA · adiviná la bandera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#F7F7F5; --ink:#16161A; --gris:#9A9AA0; --linea:#E4E4E0;
+    --card:#FFFFFF; --whiteseg:#F1F1EE;
+    --ok:#1E7A46; --bad:#C2402F;
+    --display:'Space Grotesk',sans-serif; --mono:'IBM Plex Mono',monospace;
+  }
+  [data-theme="dark"]{
+    --paper:#141416; --ink:#EDEDEA; --gris:#7E7E86; --linea:#2C2C30;
+    --card:#1D1D21; --whiteseg:#FFFFFF;
+    --ok:#4CBF7E; --bad:#E0604C;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    background:var(--paper);color:var(--ink);font-family:var(--display);
+    display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:24px 16px 48px;
+    transition:background .25s,color .25s;
+  }
+  .wrap{width:100%;max-width:540px;display:flex;flex-direction:column;gap:22px}
+
+  header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--ink);padding-bottom:10px}
+  .logo{font-weight:700;letter-spacing:.14em;font-size:15px;cursor:pointer}
+  .logo span{color:var(--gris);font-weight:400}
+  .hright{display:flex;align-items:center;gap:14px}
+  .theme{
+    border:1px solid var(--linea);background:var(--card);color:var(--ink);cursor:pointer;
+    width:32px;height:32px;border-radius:50%;font-size:15px;line-height:1;
+    display:flex;align-items:center;justify-content:center;transition:border-color .15s;
+  }
+  .theme:hover{border-color:var(--ink)}
+  .theme:focus-visible{outline:2px solid var(--gris);outline-offset:2px}
+  .hud{font-family:var(--mono);font-size:12px;color:var(--gris);display:flex;gap:16px}
+  .hud b{color:var(--ink);font-weight:500}
+  .hud .timer.low b{color:var(--bad)}
+
+  .menu{display:flex;flex-direction:column;gap:14px;margin-top:8vh}
+  .menu h1{font-size:clamp(30px,7vw,42px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
+  .menu p.sub{color:var(--gris);font-size:14px;max-width:42ch;line-height:1.5}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+  @media(max-width:460px){.modes{grid-template-columns:1fr}}
+  .mode{
+    border:1px solid var(--ink);background:transparent;text-align:left;cursor:pointer;
+    padding:18px 16px;display:flex;flex-direction:column;gap:26px;font-family:var(--display);
+    transition:background .15s,color .15s;color:var(--ink);
+  }
+  .mode:hover,.mode:focus-visible{background:var(--ink);color:var(--paper)}
+  .mode:focus-visible{outline:2px solid var(--gris);outline-offset:3px}
+  .mode .name{font-weight:700;font-size:17px}
+  .mode .desc{font-size:12.5px;color:var(--gris);line-height:1.45}
+  .mode:hover .desc,.mode:focus-visible .desc{color:inherit;opacity:.75}
+  .mode .hs{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+
+  .game{display:none;flex-direction:column;gap:20px}
+  .game.on{display:flex}
+  .chartbox{display:flex;justify-content:center;padding:6px 0}
+  svg.pie{width:min(64vw,250px);height:min(64vw,250px);transform:rotate(-90deg)}
+  svg.pie circle.seg{fill:none;transition:stroke-dashoffset .7s cubic-bezier(.4,0,.2,1)}
+
+  .legend{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+  .chip{display:flex;align-items:center;gap:7px;border:1px solid var(--linea);padding:6px 10px;font-family:var(--mono);font-size:12px;background:var(--card)}
+  .chip .sw{width:13px;height:13px;border:1px solid rgba(0,0,0,.18)}
+  .chip .pct{color:var(--gris)}
+
+  .dots{display:flex;justify-content:center;gap:9px}
+  .dot{width:9px;height:9px;border-radius:50%;border:1.5px solid var(--ink);transition:background .2s}
+  .dot.used{background:var(--bad);border-color:var(--bad)}
+
+  .guess{display:flex;gap:8px}
+  .guess input{flex:1;border:1px solid var(--ink);background:var(--card);padding:12px 14px;font-family:var(--display);font-size:15px;color:var(--ink);min-width:0}
+  .guess input:focus{outline:2px solid var(--ink);outline-offset:2px}
+  .btn{border:1px solid var(--ink);background:var(--ink);color:var(--paper);font-family:var(--display);font-weight:700;font-size:14px;padding:12px 18px;cursor:pointer;letter-spacing:.04em}
+  .btn.ghost{background:transparent;color:var(--ink);font-weight:500}
+  .btn:hover{opacity:.85}
+  .btn:focus-visible{outline:2px solid var(--gris);outline-offset:3px}
+
+  .toast{text-align:center;font-family:var(--mono);font-size:12px;min-height:16px;letter-spacing:.03em;color:var(--bad)}
+  .toast.casi{color:var(--ok)}
+
+  .hints{display:flex;flex-direction:column;gap:8px;min-height:20px}
+  .hint{font-size:13.5px;line-height:1.5;border-left:2px solid var(--ink);padding:2px 0 2px 12px;animation:slidein .35s ease both}
+  .hint b{font-family:var(--mono);font-size:11px;color:var(--gris);font-weight:400;display:block;letter-spacing:.08em;text-transform:uppercase;margin-bottom:2px}
+  @keyframes slidein{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+
+  .result{display:none;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:8px 0}
+  .result.on{display:flex}
+  .result .flag{line-height:1;font-size:56px}
+  .result .flag img{width:150px;height:auto;display:block;border:1px solid var(--linea);box-shadow:0 2px 10px rgba(0,0,0,.12)}
+
+  .tried{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;min-height:0}
+  .tried .t{
+    font-family:var(--mono);font-size:11px;color:var(--gris);
+    border:1px solid var(--linea);padding:3px 8px;text-decoration:line-through;
+    animation:slidein .3s ease both;
+  }
+  .result .country{font-size:22px;font-weight:700}
+  .result .verdict{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase}
+  .result .verdict.ok{color:var(--ok)}
+  .result .verdict.bad{color:var(--bad)}
+
+  .gameover{display:none;flex-direction:column;align-items:center;gap:14px;margin-top:8vh;text-align:center}
+  .gameover.on{display:flex}
+  .gameover .big{font-size:64px;font-weight:700;letter-spacing:-.03em;line-height:1}
+  .gameover .label{font-family:var(--mono);font-size:12px;color:var(--gris);letter-spacing:.12em;text-transform:uppercase}
+  .newhs{font-family:var(--mono);font-size:12px;color:var(--ok);letter-spacing:.1em;text-transform:uppercase}
+  .row{display:flex;gap:10px;margin-top:8px}
+
+  @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo" id="logo" title="Volver al menú">CROMA <span>/ banderas</span></div>
+    <div class="hright">
+      <div class="hud" id="hud" hidden>
+        <div id="hudScore">puntos <b>0</b></div>
+        <div id="hudBest">récord <b>0</b></div>
+        <div id="hudTimer" class="timer" hidden>tiempo <b>60</b></div>
+      </div>
+      <button class="theme" id="btnTheme" type="button" aria-label="Cambiar entre modo claro y oscuro">☾</button>
+    </div>
+  </header>
+
+  <section class="menu" id="menu">
+    <h1>Adiviná el país<br>por sus colores.</h1>
+    <p class="sub">Las 196 banderas del mundo, reducidas a un gráfico de torta: solo sus colores y qué porcentaje ocupan. Tenés 5 intentos y una pista nueva por cada error. Los errores de tipeo se perdonan.</p>
+    <div class="modes">
+      <button class="mode" id="btnInf">
+        <div>
+          <div class="name">∞ Infinito</div>
+          <div class="desc">Encadená aciertos. Un fallo total corta la racha.</div>
+        </div>
+        <div class="hs">mejor racha — <span id="hsInf">0</span></div>
+      </button>
+      <button class="mode" id="btnTime">
+        <div>
+          <div class="name">◷ Contrarreloj</div>
+          <div class="desc">60 segundos. La mayor cantidad de banderas posible.</div>
+        </div>
+        <div class="hs">récord — <span id="hsTime">0</span></div>
+      </button>
+    </div>
+  </section>
+
+  <section class="game" id="game">
+    <div class="chartbox">
+      <svg class="pie" viewBox="0 0 100 100" role="img" aria-label="Gráfico de torta con los colores de la bandera" id="pie"></svg>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="dots" id="dots"></div>
+
+    <div class="guess" id="guessRow">
+      <input id="input" placeholder="¿Qué país es?" aria-label="Tu respuesta" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="btn" type="button" id="btnGuess">Probar</button>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="tried" id="tried"></div>
+
+    <div class="hints" id="hints"></div>
+
+    <div class="result" id="result">
+      <div class="flag" id="rFlag"></div>
+      <div class="country" id="rCountry"></div>
+      <div class="verdict" id="rVerdict"></div>
+      <button class="btn" type="button" id="btnNext">Siguiente →</button>
+    </div>
+
+    <div style="display:flex;justify-content:center">
+      <button class="btn ghost" id="btnSkip" type="button">Pasar esta bandera</button>
+    </div>
+  </section>
+
+  <section class="gameover" id="gameover">
+    <div class="label">se acabó el tiempo</div>
+    <div class="big" id="goScore">0</div>
+    <div class="label">banderas adivinadas</div>
+    <div class="newhs" id="goNewHs" hidden>★ nuevo récord</div>
+    <div class="row">
+      <button class="btn" type="button" id="btnAgain">Jugar de nuevo</button>
+      <button class="btn ghost" type="button" id="btnMenu">Menú</button>
+    </div>
+  </section>
+
+</div>
+
+<script>
+/* ============ DATOS: las 197 banderas del mundo ============ */
+/* c = [nombre del color, hex, % aproximado de área] · h = 4 pistas */
+const PAISES=[
+/* ---- AMÉRICA ---- */
+{n:"Argentina",a:["arg"],e:"🇦🇷",c:[["Celeste","#74ACDF",62],["Blanco","#FFFFFF",32],["Dorado","#F6B40E",6]],h:["Su nombre viene del latín para un metal precioso.","Tiene la avenida más ancha del mundo en su capital.","Cuna del tango y del dulce de leche.","Campeón del mundo en Qatar 2022."]},
+{n:"Bolivia",a:[],e:"🇧🇴",c:[["Rojo","#D52B1E",33],["Amarillo","#F9E300",31],["Verde","#007934",33],["Escudo","#8C6239",3]],h:["Tiene dos capitales.","Su salar es el espejo natural más grande del mundo.","Perdió su salida al mar en el siglo XIX.","Comparte el lago navegable más alto del mundo."]},
+{n:"Brasil",a:["brazil"],e:"🇧🇷",c:[["Verde","#009C3B",65],["Amarillo","#FFDF00",25],["Azul","#002776",9],["Blanco","#FFFFFF",1]],h:["El único país de su continente que no habla español.","Tiene la mayor selva tropical del planeta.","Su carnaval más famoso dura casi una semana.","Ganó cinco mundiales de fútbol."]},
+{n:"Chile",a:[],e:"🇨🇱",c:[["Rojo","#D52B1E",50],["Blanco","#FFFFFF",37],["Azul","#0039A6",13]],h:["El país más largo y angosto del mundo.","Tiene el desierto más árido del planeta.","Sus moáis miran hacia el interior de una isla remota.","Su capital está a los pies de los Andes."]},
+{n:"Colombia",a:[],e:"🇨🇴",c:[["Amarillo","#FCD116",50],["Azul","#003893",25],["Rojo","#CE1126",25]],h:["El único sudamericano con costas en dos océanos.","Su café es de los más famosos del mundo.","García Márquez imaginó allí a Macondo.","Shakira nació en su costa caribeña."]},
+{n:"Ecuador",a:[],e:"🇪🇨",c:[["Amarillo","#FFDD00",47],["Azul","#034EA2",25],["Rojo","#ED1C24",25],["Escudo","#7A5C3D",3]],h:["Su nombre es una línea imaginaria.","Las islas de Darwin le pertenecen.","Usa el dólar como moneda oficial.","Su capital es la segunda más alta del mundo."]},
+{n:"Paraguay",a:[],e:"🇵🇾",c:[["Rojo","#D52B1E",33],["Blanco","#FFFFFF",32],["Azul","#0038A8",33],["Escudo","#009B3A",2]],h:["Su bandera es distinta de cada lado.","El guaraní es idioma oficial junto al español.","Comparte una de las represas más grandes del mundo.","El tereré es su bebida nacional."]},
+{n:"Perú",a:["peru"],e:"🇵🇪",c:[["Rojo","#D91023",67],["Blanco","#FFFFFF",33]],h:["Su plato más famoso se cocina con limón, sin fuego.","Allí nace el río más caudaloso del mundo.","Fue el corazón del imperio inca.","Una ciudadela de piedra se esconde en sus montañas."]},
+{n:"Uruguay",a:[],e:"🇺🇾",c:[["Blanco","#FFFFFF",55],["Celeste","#0038A8",36],["Dorado","#FCD116",9]],h:["El segundo país más pequeño de Sudamérica.","Organizó y ganó el primer mundial de fútbol.","El mate es tan suyo como de su vecino más grande.","Su capital mira a Buenos Aires desde la otra orilla."]},
+{n:"Venezuela",a:[],e:"🇻🇪",c:[["Amarillo","#FFCC00",33],["Azul","#00247D",32],["Rojo","#CF142B",33],["Blanco","#FFFFFF",2]],h:["Tiene la cascada más alta del mundo.","Sus reservas de petróleo son las mayores del planeta.","Sus tepuyes inspiraron 'El mundo perdido'.","Su libertador le dio nombre a otro país."]},
+{n:"Guyana",a:[],e:"🇬🇾",c:[["Verde","#009E49",45],["Amarillo","#FCD116",25],["Rojo","#CE1126",18],["Negro","#000000",6],["Blanco","#FFFFFF",6]],h:["El único país sudamericano de habla inglesa.","Su bandera se llama 'la punta de flecha dorada'.","Comparte las cataratas Kaieteur, casi vírgenes.","Limita con Venezuela, Brasil y Surinam."]},
+{n:"Surinam",a:["suriname"],e:"🇸🇷",c:[["Verde","#377E3F",40],["Rojo","#B40A2D",40],["Blanco","#FFFFFF",16],["Amarillo","#ECC81D",4]],h:["El país más pequeño de Sudamérica.","Su idioma oficial es el neerlandés.","Más del 90% de su territorio es selva.","Su capital es Paramaribo."]},
+{n:"México",a:["mexico"],e:"🇲🇽",c:[["Verde","#006847",33],["Blanco","#FFFFFF",30],["Rojo","#CE1126",33],["Café","#8C6239",4]],h:["Su capital se construyó sobre un lago.","El mayor productor de plata del mundo.","Allí florecieron aztecas y mayas.","Celebra el Día de los Muertos con calaveras de azúcar."]},
+{n:"Guatemala",a:[],e:"🇬🇹",c:[["Celeste","#4997D0",65],["Blanco","#FFFFFF",30],["Escudo","#8C8C4B",5]],h:["Corazón de la civilización maya.","Su ave nacional da nombre a su moneda.","Tikal se esconde en su selva del Petén.","El país más poblado de Centroamérica."]},
+{n:"Belice",a:["belize"],e:"🇧🇿",c:[["Azul","#003F87",75],["Rojo","#CE1126",13],["Blanco","#FFFFFF",12]],h:["El único centroamericano de habla inglesa.","Su barrera de coral es la segunda más grande del mundo.","El Gran Agujero Azul está en su costa.","Antes se llamaba Honduras Británica."]},
+{n:"Honduras",a:[],e:"🇭🇳",c:[["Celeste","#00BCE4",68],["Blanco","#FFFFFF",32]],h:["Su nombre alude a la profundidad de sus aguas.","Las ruinas de Copán guardan su pasado maya.","De allí viene el término 'república bananera'.","Su capital es Tegucigalpa."]},
+{n:"El Salvador",a:["salvador"],e:"🇸🇻",c:[["Azul","#0F47AF",65],["Blanco","#FFFFFF",32],["Escudo","#FFCC00",3]],h:["El país más pequeño de Centroamérica.","El único de la región sin costa caribeña.","Lo llaman el país de los volcanes.","Adoptó el bitcoin como moneda legal en 2021."]},
+{n:"Nicaragua",a:[],e:"🇳🇮",c:[["Azul","#0067C6",65],["Blanco","#FFFFFF",32],["Escudo","#C8A400",3]],h:["El país más grande de Centroamérica.","Su lago tiene tiburones de agua dulce.","Rubén Darío es su poeta más universal.","Su capital es Managua."]},
+{n:"Costa Rica",a:[],e:"🇨🇷",c:[["Rojo","#CE1126",33],["Blanco","#FFFFFF",34],["Azul","#002B7F",33]],h:["No tiene ejército desde 1948.","Alberga el 5% de la biodiversidad mundial.","Su lema de vida es 'pura vida'.","Sus habitantes se llaman ticos."]},
+{n:"Panamá",a:["panama"],e:"🇵🇦",c:[["Blanco","#FFFFFF",48],["Rojo","#D21034",27],["Azul","#005293",25]],h:["Un canal parte su territorio en dos.","El sombrero que lleva su nombre es de otro país.","Une dos continentes por un istmo.","Su capital tiene un casco antiguo colonial famoso."]},
+{n:"Cuba",a:[],e:"🇨🇺",c:[["Azul","#002A8F",44],["Blanco","#FFFFFF",30],["Rojo","#CF142B",26]],h:["La isla más grande del Caribe.","Sus autos clásicos parecen detenidos en 1959.","El habano más famoso del mundo lleva su nombre.","Su revolución triunfó en 1959."]},
+{n:"República Dominicana",a:["dominicana","rep dominicana"],e:"🇩🇴",c:[["Azul","#002D62",30],["Rojo","#CE1126",30],["Blanco","#FFFFFF",38],["Escudo","#006B3F",2]],h:["Comparte isla con otro país.","Allí está la primera catedral de América.","El merengue y la bachata nacieron allí.","Punta Cana es su destino más visitado."]},
+{n:"Haití",a:["haiti"],e:"🇭🇹",c:[["Azul","#00209F",45],["Rojo","#D21034",45],["Blanco","#FFFFFF",10]],h:["La primera república negra independiente del mundo.","Comparte isla con otro país.","El criollo es su idioma junto al francés.","Su capital es Puerto Príncipe."]},
+{n:"Jamaica",a:[],e:"🇯🇲",c:[["Verde","#009B3A",41],["Negro","#000000",41],["Dorado","#FED100",18]],h:["La cuna del reggae.","Los humanos más rápidos de la historia nacieron allí.","Su equipo de bobsled inspiró una película.","Bob Marley es su hijo más famoso."]},
+{n:"Trinidad y Tobago",a:["trinidad"],e:"🇹🇹",c:[["Rojo","#DA1A35",74],["Negro","#000000",16],["Blanco","#FFFFFF",10]],h:["Dos islas, un solo país.","Allí se inventó el steelpan, tambor de acero.","Está a solo 11 km de Venezuela.","Su carnaval rivaliza con el de Río."]},
+{n:"Bahamas",a:[],e:"🇧🇸",c:[["Aguamarina","#00778B",60],["Amarillo","#FFC72C",25],["Negro","#000000",15]],h:["Un archipiélago de 700 islas.","Allí desembarcó Colón en 1492.","Sus cerdos nadadores son atracción turística.","Nasáu es su capital."]},
+{n:"Barbados",a:[],e:"🇧🇧",c:[["Azul","#00267F",60],["Amarillo","#FFC726",33],["Negro","#000000",7]],h:["La isla más oriental del Caribe.","El ron más antiguo del mundo se destila allí.","Un tridente rompe su bandera.","Rihanna es su embajadora más famosa."]},
+{n:"Granada",a:[],e:"🇬🇩",c:[["Rojo","#CE1126",35],["Verde","#007A5E",35],["Amarillo","#FCD116",30]],h:["La llaman la isla de las especias.","Es uno de los mayores productores de nuez moscada.","Comparte nombre con una ciudad española.","Fue invadida por EE.UU. en 1983."]},
+{n:"San Vicente y las Granadinas",a:["san vicente"],e:"🇻🇨",c:[["Amarillo","#FCD116",47],["Azul","#0072C6",25],["Verde","#009E60",28]],h:["Allí se filmó 'Piratas del Caribe'.","Sus diamantes verdes no son piedras: están en la bandera.","Un volcán llamado La Soufrière la domina.","Forma parte de las Antillas Menores."]},
+{n:"Santa Lucía",a:["santa lucia"],e:"🇱🇨",c:[["Celeste","#65CFFF",82],["Negro","#000000",8],["Amarillo","#FCD116",8],["Blanco","#FFFFFF",2]],h:["Tiene más premios Nobel per cápita que nadie.","Sus dos picos gemelos son Patrimonio de la Humanidad.","Lleva nombre de una santa siciliana.","Cambió de manos entre Francia e Inglaterra 14 veces."]},
+{n:"Dominica",a:[],e:"🇩🇲",c:[["Verde","#006B3F",72],["Amarillo","#FCD116",7],["Negro","#000000",7],["Blanco","#FFFFFF",7],["Rojo","#D41C30",7]],h:["No confundir con su vecina más grande y famosa.","La llaman la isla de la naturaleza.","Un loro morado aparece en su bandera.","Tiene un lago que hierve de verdad."]},
+{n:"Antigua y Barbuda",a:["antigua"],e:"🇦🇬",c:[["Rojo","#CE1126",50],["Negro","#000000",20],["Azul","#0072C6",12],["Blanco","#FFFFFF",12],["Amarillo","#FCD116",6]],h:["Presume una playa por cada día del año.","Un sol naciente domina su bandera.","Nelson tuvo allí su astillero caribeño.","Su capital es Saint John's."]},
+{n:"San Cristóbal y Nieves",a:["san cristobal","saint kitts"],e:"🇰🇳",c:[["Verde","#009E49",30],["Rojo","#CE1126",30],["Negro","#000000",28],["Amarillo","#FCD116",8],["Blanco","#FFFFFF",4]],h:["El país más pequeño de América.","Dos islas con nombre de santo y de nieve tropical.","Fue la primera colonia inglesa del Caribe.","Su capital es Basseterre."]},
+{n:"Estados Unidos",a:["eeuu","ee uu","usa","estados unidos de america","norteamerica"],e:"🇺🇸",c:[["Rojo","#B22234",41],["Blanco","#FFFFFF",40],["Azul","#3C3B6E",19]],h:["Compró Alaska en 1867.","Llevó al primer humano a la Luna.","Su bandera tiene exactamente 50 estrellas.","Hollywood queda en su costa oeste."]},
+{n:"Canadá",a:["canada"],e:"🇨🇦",c:[["Rojo","#FF0000",56],["Blanco","#FFFFFF",44]],h:["El segundo país más grande del mundo.","Tiene más lagos que el resto del mundo junto.","El jarabe de arce es casi un símbolo nacional.","Su hoja más famosa tiene once puntas."]},
+/* ---- EUROPA ---- */
+{n:"España",a:["espana"],e:"🇪🇸",c:[["Rojo","#AA151B",50],["Amarillo","#F1BF00",46],["Escudo","#B5651D",4]],h:["Tiene territorio en dos continentes.","Su siesta es famosa en todo el mundo.","De sus puertos partió Colón en 1492.","Su capital tiene un museo llamado El Prado."]},
+{n:"Portugal",a:[],e:"🇵🇹",c:[["Rojo","#DA291C",58],["Verde","#046A38",34],["Amarillo","#FFE900",8]],h:["El país más occidental de Europa continental.","Sus navegantes bordearon África hasta la India.","Un vino dulce lleva el nombre de una de sus ciudades.","Su idioma es el más hablado del hemisferio sur."]},
+{n:"Francia",a:[],e:"🇫🇷",c:[["Azul","#0055A4",33.4],["Blanco","#FFFFFF",33.3],["Rojo","#EF4135",33.3]],h:["El país más visitado del mundo.","Regaló una estatua gigante a otro país en 1886.","Su revolución de 1789 cambió la historia.","Su capital es la Ciudad Luz."]},
+{n:"Italia",a:[],e:"🇮🇹",c:[["Verde","#009246",33.4],["Blanco","#FFFFFF",33.3],["Rojo","#CE2B37",33.3]],h:["Tiene forma de bota.","Dentro de su territorio hay dos países independientes.","Cuna del Renacimiento.","Su capital fue el centro de un imperio milenario."]},
+{n:"Alemania",a:[],e:"🇩🇪",c:[["Negro","#000000",33.4],["Rojo","#DD0000",33.3],["Dorado","#FFCE00",33.3]],h:["Un muro dividió su capital durante casi 30 años.","La mayor economía de su continente.","Allí nacieron Beethoven y Bach.","Su fiesta de la cerveza se celebra en octubre."]},
+{n:"Reino Unido",a:["inglaterra","gran bretana","uk","gran bretaña"],e:"🇬🇧",c:[["Azul","#012169",55],["Blanco","#FFFFFF",26],["Rojo","#C8102E",19]],h:["Se maneja por la izquierda.","Su bandera combina tres cruces distintas.","Los Beatles nacieron allí.","Su monarca vive en el Palacio de Buckingham."]},
+{n:"Irlanda",a:[],e:"🇮🇪",c:[["Verde","#169B62",33.4],["Blanco","#FFFFFF",33.3],["Naranja","#FF883E",33.3]],h:["La llaman la isla esmeralda.","Su fiesta nacional tiñe medio mundo de verde en marzo.","La cerveza negra más famosa nació en su capital.","San Patricio es su santo patrono."]},
+{n:"Países Bajos",a:["holanda","paises bajos"],e:"🇳🇱",c:[["Rojo","#AE1C28",33.4],["Blanco","#FFFFFF",33.3],["Azul","#21468B",33.3]],h:["Gran parte de su territorio está bajo el nivel del mar.","Hay más bicicletas que habitantes.","Tulipanes y molinos son sus postales.","Van Gogh y Rembrandt nacieron allí."]},
+{n:"Bélgica",a:["belgica"],e:"🇧🇪",c:[["Negro","#000000",33.4],["Amarillo","#FDDA24",33.3],["Rojo","#EF3340",33.3]],h:["Su capital es la capital de facto de Europa.","Inventó las papas fritas, aunque otro lleve el crédito.","Tintín y los Pitufos nacieron allí.","Su chocolate y sus waffles son fama mundial."]},
+{n:"Luxemburgo",a:[],e:"🇱🇺",c:[["Rojo","#EF3340",33],["Blanco","#FFFFFF",34],["Celeste","#00A2E1",33]],h:["Uno de los países más ricos del mundo per cápita.","Su transporte público es gratuito.","Es un gran ducado, el único que queda.","Su bandera se parece mucho a la neerlandesa."]},
+{n:"Suiza",a:[],e:"🇨🇭",c:[["Rojo","#DA291C",80],["Blanco","#FFFFFF",20]],h:["Su bandera es cuadrada, no rectangular.","Tiene cuatro idiomas oficiales.","Relojes, chocolate y neutralidad la definen.","Los Alpes cubren más de la mitad de su territorio."]},
+{n:"Austria",a:[],e:"🇦🇹",c:[["Rojo","#ED2939",67],["Blanco","#FFFFFF",33]],h:["Mozart nació en una de sus ciudades.","Su capital fue corazón de un imperio con dos coronas.","El vals lleva el nombre de su capital.","Allí se filmó 'La novicia rebelde'."]},
+{n:"Polonia",a:[],e:"🇵🇱",c:[["Blanco","#FFFFFF",50],["Rojo","#DC143C",50]],h:["Copérnico y Chopin nacieron allí.","Su capital fue reconstruida ladrillo a ladrillo.","Marie Curie es su científica más célebre.","Su bandera es la de Indonesia... invertida."]},
+{n:"Chequia",a:["republica checa","rep checa"],e:"🇨🇿",c:[["Blanco","#FFFFFF",37],["Rojo","#D7141A",38],["Azul","#11457E",25]],h:["Consume más cerveza per cápita que nadie.","Kafka escribió en su capital.","Se separó pacíficamente de su gemelo en 1993.","Un reloj astronómico medieval adorna su capital."]},
+{n:"Eslovaquia",a:[],e:"🇸🇰",c:[["Blanco","#FFFFFF",32],["Azul","#0B4EA2",32],["Rojo","#EE1C25",31],["Escudo","#FFFFFF",5]],h:["Tiene más castillos per cápita que casi nadie.","Se separó pacíficamente de su gemelo en 1993.","Los Cárpatos la atraviesan.","Su capital, Bratislava, toca la frontera austríaca."]},
+{n:"Hungría",a:["hungria"],e:"🇭🇺",c:[["Rojo","#CE2939",33],["Blanco","#FFFFFF",34],["Verde","#477050",33]],h:["Su idioma no se parece a ninguno de sus vecinos.","El cubo mágico más famoso se inventó allí.","Su capital son dos ciudades unidas por un río.","El goulash es su plato nacional."]},
+{n:"Rumania",a:["rumania"],e:"🇷🇴",c:[["Azul","#002B7F",33],["Amarillo","#FCD116",34],["Rojo","#CE1126",33]],h:["Un conde ficticio hizo famosa su región de Transilvania.","Su idioma es latino, rodeado de lenguas eslavas.","El Danubio desemboca en su delta.","Su capital es Bucarest."]},
+{n:"Bulgaria",a:[],e:"🇧🇬",c:[["Blanco","#FFFFFF",33],["Verde","#00966E",34],["Rojo","#D62612",33]],h:["Produce la mayor parte del aceite de rosas del mundo.","Allí mover la cabeza para decir 'sí' parece un 'no'.","El yogur lleva una bacteria con su nombre.","Su capital es Sofía."]},
+{n:"Grecia",a:[],e:"🇬🇷",c:[["Azul","#0D5EAF",61],["Blanco","#FFFFFF",39]],h:["Allí nació la democracia.","Sus juegos deportivos se celebran desde la antigüedad.","Tiene más de 200 islas habitadas.","El Partenón corona su capital."]},
+{n:"Croacia",a:[],e:"🇭🇷",c:[["Rojo","#FF0000",32],["Blanco","#FFFFFF",31],["Azul","#171796",32],["Escudo","#DD0000",5]],h:["Inventó la corbata.","Su costa tiene más de mil islas.","Allí se filmó Desembarco del Rey.","Un tablero de ajedrez adorna su escudo."]},
+{n:"Serbia",a:[],e:"🇷🇸",c:[["Rojo","#C6363C",32],["Azul","#0C4076",32],["Blanco","#FFFFFF",31],["Escudo","#EDB92E",5]],h:["Nikola Tesla nació en la región, de padres de esta nación.","Fue el corazón de Yugoslavia.","Novak Djokovic es su deportista más famoso.","Su capital significa 'ciudad blanca'."]},
+{n:"Bosnia y Herzegovina",a:["bosnia"],e:"🇧🇦",c:[["Azul","#002395",72],["Amarillo","#FECB00",20],["Blanco","#FFFFFF",8]],h:["Un puente otomano de piedra es su símbolo.","Allí empezó la Primera Guerra Mundial.","Su capital fue sede olímpica de invierno en 1984.","Su nombre une dos regiones históricas."]},
+{n:"Montenegro",a:[],e:"🇲🇪",c:[["Rojo","#C40308",82],["Dorado","#D3AE3B",18]],h:["Su nombre significa 'montaña negra'.","Es uno de los países más jóvenes de Europa.","Usa el euro sin estar en la eurozona.","La bahía de Kotor es su joya adriática."]},
+{n:"Macedonia del Norte",a:["macedonia"],e:"🇲🇰",c:[["Rojo","#D20000",70],["Amarillo","#FFE600",30]],h:["Cambió de nombre en 2019 por una disputa con su vecino.","La Madre Teresa nació en su capital.","Un sol de ocho rayos ilumina su bandera.","Alejandro Magno genera disputas con Grecia."]},
+{n:"Albania",a:[],e:"🇦🇱",c:[["Rojo","#E41E20",88],["Negro","#000000",12]],h:["Un águila bicéfala domina su bandera.","Tiene cientos de miles de búnkers de hormigón.","Fue el país más aislado de Europa en el siglo XX.","Su costa adriática es la nueva joya barata de Europa."]},
+{n:"Eslovenia",a:[],e:"🇸🇮",c:[["Blanco","#FFFFFF",32],["Azul","#005CE6",33],["Rojo","#ED1C24",32],["Escudo","#005CE6",3]],h:["Más de la mitad de su territorio es bosque.","El lago Bled con su islita es su postal.","Fue la primera en independizarse de Yugoslavia.","Su capital es Liubliana."]},
+{n:"Dinamarca",a:[],e:"🇩🇰",c:[["Rojo","#C8102E",76],["Blanco","#FFFFFF",24]],h:["Su bandera es la más antigua del mundo en uso.","Los ladrillos de juguete más famosos nacieron allí.","Andersen escribió allí sus cuentos.","Una sirenita de bronce custodia su capital."]},
+{n:"Suecia",a:[],e:"🇸🇪",c:[["Azul","#006AA7",70],["Amarillo","#FECC02",30]],h:["Entrega los premios Nobel cada diciembre.","Una de sus empresas te hace armar los muebles.","ABBA nació allí.","Su capital se reparte en catorce islas."]},
+{n:"Noruega",a:[],e:"🇳🇴",c:[["Rojo","#BA0C2F",58],["Blanco","#FFFFFF",24],["Azul","#00205B",18]],h:["Sus costas están talladas por fiordos.","El sol de medianoche brilla en su norte.","Entrega el Nobel de la Paz, a diferencia de su vecino.","Los vikingos zarparon de sus costas."]},
+{n:"Finlandia",a:[],e:"🇫🇮",c:[["Blanco","#FFFFFF",70],["Azul","#003580",30]],h:["Tiene más saunas que autos.","Encabeza los rankings de felicidad año tras año.","Papá Noel 'vive' en su Laponia.","Nokia nació allí."]},
+{n:"Islandia",a:[],e:"🇮🇸",c:[["Azul","#02529C",62],["Blanco","#FFFFFF",22],["Rojo","#DC1E35",16]],h:["No tiene mosquitos.","Sus volcanes y géiseres calientan las casas.","Su parlamento es uno de los más antiguos del mundo.","Reikiavik es la capital más al norte del mundo."]},
+{n:"Estonia",a:[],e:"🇪🇪",c:[["Azul","#0072CE",33],["Negro","#000000",34],["Blanco","#FFFFFF",33]],h:["Allí se inventó Skype.","Se puede votar por internet desde 2005.","La más al norte de las tres repúblicas bálticas.","Su capital medieval es Tallin."]},
+{n:"Letonia",a:[],e:"🇱🇻",c:[["Granate","#9E3039",80],["Blanco","#FFFFFF",20]],h:["Su bandera es una de las más antiguas del mundo.","La del medio de las tres repúblicas bálticas.","Su capital es famosa por el art nouveau.","Riga está sobre el río Daugava."]},
+{n:"Lituania",a:[],e:"🇱🇹",c:[["Amarillo","#FDB913",33],["Verde","#006A44",34],["Rojo","#C1272D",33]],h:["Fue el último país pagano de Europa.","El baloncesto es casi su religión.","La más al sur de las tres repúblicas bálticas.","Su capital es Vilna."]},
+{n:"Ucrania",a:[],e:"🇺🇦",c:[["Azul","#0057B7",50],["Amarillo","#FFD700",50]],h:["Conocido como el granero de Europa.","Allí ocurrió el peor accidente nuclear de la historia.","Sus colores: cielo sobre campos de trigo.","Su capital está a orillas del Dniéper."]},
+{n:"Bielorrusia",a:["belarus"],e:"🇧🇾",c:[["Rojo","#CE1720",60],["Verde","#007C30",30],["Ornamento","#FFFFFF",10]],h:["Lo llaman la última dictadura de Europa.","Un bordado tradicional decora su bandera.","Su nombre significa 'Rusia blanca'.","Su capital es Minsk."]},
+{n:"Moldavia",a:["moldova"],e:"🇲🇩",c:[["Azul","#0046AE",33],["Amarillo","#FFD200",30],["Rojo","#CC092F",33],["Escudo","#8B5E3C",4]],h:["Tiene la bodega de vinos más grande del mundo.","Su idioma es prácticamente el rumano.","Uno de los países menos visitados de Europa.","Su capital es Chisináu."]},
+{n:"Rusia",a:[],e:"🇷🇺",c:[["Blanco","#FFFFFF",33.4],["Azul","#0039A6",33.3],["Rojo","#D52B1E",33.3]],h:["El país más grande del mundo.","Abarca once husos horarios.","Envió al primer humano al espacio.","Su tren más famoso cruza Siberia entera."]},
+{n:"Malta",a:[],e:"🇲🇹",c:[["Blanco","#FFFFFF",49],["Rojo","#CF142B",48],["Cruz","#9CA3AF",3]],h:["Uno de los países más pequeños y densos del mundo.","Los caballeros de una orden la defendieron siglos.","Allí se filmaron escenas de Gladiador y Troya.","Es una isla al sur de Sicilia."]},
+{n:"Chipre",a:[],e:"🇨🇾",c:[["Blanco","#FFFFFF",92],["Cobre","#D57800",6],["Verde","#4E5B31",2]],h:["Su bandera muestra el mapa del propio país.","Su nombre viene del cobre.","La isla está dividida en dos desde 1974.","Afrodita nació de su espuma, según el mito."]},
+{n:"Mónaco",a:["monaco"],e:"🇲🇨",c:[["Rojo","#CE1126",50],["Blanco","#FFFFFF",50]],h:["El segundo país más pequeño del mundo.","Su Gran Premio se corre por las calles.","Su casino más famoso está en Montecarlo.","Es idéntica a la bandera de Indonesia, pero más corta."]},
+{n:"Andorra",a:[],e:"🇦🇩",c:[["Azul","#10069F",33],["Amarillo","#FEDD00",32],["Rojo","#D50032",33],["Escudo","#C7B37F",2]],h:["Escondido en los Pirineos.","Sus jefes de Estado son un obispo y un presidente extranjero.","Vive del esquí y las compras sin impuestos.","Su idioma oficial es el catalán."]},
+{n:"San Marino",a:[],e:"🇸🇲",c:[["Blanco","#FFFFFF",49],["Celeste","#5EB6E4",47],["Escudo","#8C9157",4]],h:["La república más antigua del mundo.","Está completamente rodeado por Italia.","Tres torres coronan su monte Titano.","Su selección de fútbol casi nunca gana."]},
+{n:"Liechtenstein",a:[],e:"🇱🇮",c:[["Azul","#002B7F",49],["Rojo","#CE1126",48],["Corona","#FFD83D",3]],h:["Uno de los dos países doblemente sin salida al mar.","Un principado entre Suiza y Austria.","Le agregó una corona a su bandera tras unas olimpíadas.","Fabrica gran parte de los dientes postizos del mundo."]},
+{n:"Vaticano",a:["ciudad del vaticano","santa sede"],e:"🇻🇦",c:[["Amarillo","#FFE000",50],["Blanco","#FFFFFF",47],["Escudo","#CCCCCC",3]],h:["El país más pequeño del mundo.","Está dentro de una capital europea.","Unas llaves cruzadas aparecen en su bandera.","Su jefe de Estado se elige con humo blanco."]},
+/* ---- ASIA ---- */
+{n:"China",a:[],e:"🇨🇳",c:[["Rojo","#DE2910",97],["Amarillo","#FFDE00",3]],h:["Construyó una muralla de miles de kilómetros.","Inventó el papel, la pólvora y la brújula.","Su año nuevo cae entre enero y febrero.","Cinco estrellas doradas adornan su bandera."]},
+{n:"Japón",a:["japon"],e:"🇯🇵",c:[["Blanco","#FFFFFF",81],["Rojo","#BC002D",19]],h:["Archipiélago de más de 6.000 islas.","Inventó el tren bala en los años 60.","Su monarquía es la más antigua aún vigente.","Su capital se llamaba Edo."]},
+{n:"Corea del Sur",a:["corea"],e:"🇰🇷",c:[["Blanco","#FFFFFF",84],["Rojo","#CD2E3A",6],["Azul","#0047A0",6],["Negro","#000000",4]],h:["Su alfabeto fue inventado por un rey en el siglo XV.","La cuna del k-pop.","Su frontera norte es la más vigilada del mundo.","Su capital es Seúl."]},
+{n:"Corea del Norte",a:["norcorea"],e:"🇰🇵",c:[["Rojo","#ED1C27",60],["Azul","#024FA2",24],["Blanco","#FFFFFF",16]],h:["El país más hermético del mundo.","Su dinastía gobernante va por la tercera generación.","Su capital es Pionyang.","Comparte la frontera más vigilada del planeta."]},
+{n:"Mongolia",a:[],e:"🇲🇳",c:[["Rojo","#C4272F",60],["Azul","#015197",33],["Dorado","#F9CF02",7]],h:["El país menos densamente poblado del mundo.","Su imperio fue el más extenso de la historia continua.","Sus nómadas viven en yurtas.","Gengis Kan es su héroe nacional."]},
+{n:"Taiwán",a:["taiwan"],e:"🇹🇼",c:[["Rojo","#FE0000",72],["Azul","#000095",22],["Blanco","#FFFFFF",6]],h:["Fabrica la mayoría de los chips avanzados del mundo.","Su estatus político es de los más disputados.","Antes la llamaban Formosa, 'la hermosa'.","Su capital es Taipéi."]},
+{n:"India",a:[],e:"🇮🇳",c:[["Naranja","#FF9933",33],["Blanco","#FFFFFF",31],["Verde","#138808",33],["Azul","#000080",3]],h:["Allí nació el ajedrez.","El Taj Mahal es su monumento más visitado.","Produce más películas que nadie.","Gandhi lideró su independencia sin violencia."]},
+{n:"Pakistán",a:["pakistan"],e:"🇵🇰",c:[["Verde","#01411C",72],["Blanco","#FFFFFF",28]],h:["Tiene la segunda montaña más alta del mundo.","Nació al dividirse un imperio colonial en 1947.","Malala, la Nobel más joven, nació allí.","Su capital es Islamabad."]},
+{n:"Bangladés",a:["bangladesh"],e:"🇧🇩",c:[["Verde","#006A4E",82],["Rojo","#F42A41",18]],h:["Uno de los países más densamente poblados.","Su delta es el más grande del mundo.","Gran parte de la ropa mundial se cose allí.","Su bandera recuerda a la japonesa, en verde."]},
+{n:"Sri Lanka",a:["ceilan"],e:"🇱🇰",c:[["Granate","#8D153A",50],["Dorado","#EB7400",28],["Naranja","#FF7900",11],["Verde","#00534E",11]],h:["Una isla con forma de lágrima.","Su té lleva el antiguo nombre del país.","Un león con espada domina su bandera.","Está al sureste de la India."]},
+{n:"Nepal",a:[],e:"🇳🇵",c:[["Carmesí","#DC143C",75],["Azul","#003893",17],["Blanco","#FFFFFF",8]],h:["Su bandera es la única no rectangular del mundo.","Buda nació en su territorio.","Ocho de las diez montañas más altas están allí.","Su capital es Katmandú."]},
+{n:"Bután",a:["butan"],e:"🇧🇹",c:[["Amarillo","#FFCC33",45],["Naranja","#FF4E12",45],["Blanco","#FFFFFF",10]],h:["Mide la felicidad nacional bruta en vez del PBI.","Un dragón blanco cruza su bandera.","Fue el último país en tener televisión.","Está entre India y China, en el Himalaya."]},
+{n:"Maldivas",a:[],e:"🇲🇻",c:[["Rojo","#D21034",55],["Verde","#007E3A",40],["Blanco","#FFFFFF",5]],h:["El país más bajo del mundo: apenas supera el mar.","Casi 1.200 islas de arena blanca.","Sus hoteles flotan sobre el agua.","Está al suroeste de la India."]},
+{n:"Afganistán",a:["afganistan"],e:"🇦🇫",c:[["Negro","#000000",32],["Rojo","#D32011",32],["Verde","#007A36",32],["Blanco","#FFFFFF",4]],h:["Lo llaman el cementerio de los imperios.","El paso Khyber fue su puerta histórica.","Los Budas de Bamiyán fueron destruidos allí.","Su capital es Kabul."]},
+{n:"Irán",a:["iran","persia"],e:"🇮🇷",c:[["Verde","#239F40",33],["Blanco","#FFFFFF",32],["Rojo","#DA0000",33],["Emblema","#DA0000",2]],h:["Antes se llamaba Persia.","Sus alfombras son legendarias.","El gato de pelo largo más famoso lleva su gentilicio.","Su capital es Teherán."]},
+{n:"Irak",a:["iraq"],e:"🇮🇶",c:[["Rojo","#CE1126",33],["Blanco","#FFFFFF",31],["Negro","#000000",33],["Verde","#007A3D",3]],h:["Allí estuvo la antigua Mesopotamia.","Dos ríos famosos lo atraviesan.","Babilonia quedaba en su territorio.","Su capital es Bagdad."]},
+{n:"Siria",a:[],e:"🇸🇾",c:[["Verde","#007A3D",33],["Blanco","#FFFFFF",31],["Negro","#000000",33],["Rojo","#CE1126",3]],h:["Su capital es de las ciudades habitadas más antiguas.","El acero de una de sus ciudades fue legendario.","Palmira guarda sus ruinas romanas.","Su capital es Damasco."]},
+{n:"Líbano",a:["libano"],e:"🇱🇧",c:[["Rojo","#EE161F",50],["Blanco","#FFFFFF",42],["Verde","#00A651",8]],h:["Un árbol milenario está en el centro de su bandera.","Los fenicios zarparon de sus costas.","Su capital fue llamada la París de Medio Oriente.","Limita con Siria e Israel."]},
+{n:"Israel",a:[],e:"🇮🇱",c:[["Blanco","#FFFFFF",78],["Azul","#0038B8",22]],h:["Su mar más famoso es tan salado que no te hundís.","Revivió una lengua antigua como idioma cotidiano.","Fue fundado en 1948.","Una estrella de seis puntas centra su bandera."]},
+{n:"Palestina",a:[],e:"🇵🇸",c:[["Negro","#000000",30],["Blanco","#FFFFFF",30],["Verde","#007A3D",30],["Rojo","#CE1126",10]],h:["Sus olivos son símbolo y sustento.","Belén y Jericó están en su territorio.","Usa los colores panárabes.","Sus dos territorios están separados entre sí."]},
+{n:"Jordania",a:[],e:"🇯🇴",c:[["Negro","#000000",29],["Blanco","#FFFFFF",29],["Verde","#007A3D",29],["Rojo","#CE1126",13]],h:["Una ciudad rosada tallada en la roca es su tesoro.","Lawrence de Arabia cabalgó por su desierto.","Comparte el mar más salado del mundo.","Su capital es Amán."]},
+{n:"Arabia Saudita",a:["arabia saudi","arabia"],e:"🇸🇦",c:[["Verde","#006C35",90],["Blanco","#FFFFFF",10]],h:["Su bandera nunca se pone a media asta.","Millones peregrinan allí cada año.","Es el mayor exportador de petróleo del mundo.","Su capital es Riad."]},
+{n:"Yemen",a:[],e:"🇾🇪",c:[["Rojo","#CE1126",33],["Blanco","#FFFFFF",34],["Negro","#000000",33]],h:["El café moca lleva el nombre de uno de sus puertos.","Su isla Socotra parece de otro planeta.","La reina de Saba reinó, según la leyenda, allí.","Está en la punta sur de la península arábiga."]},
+{n:"Omán",a:["oman"],e:"🇴🇲",c:[["Rojo","#DB161B",40],["Blanco","#FFFFFF",30],["Verde","#008000",30]],h:["El incienso fue su oro durante siglos.","Simbad el marino zarpó, según la leyenda, de allí.","Un sultán lo gobierna.","Su capital es Mascate."]},
+{n:"Emiratos Árabes Unidos",a:["emiratos","eau","emiratos arabes"],e:"🇦🇪",c:[["Rojo","#EF3340",25],["Verde","#009739",25],["Blanco","#FFFFFF",25],["Negro","#000000",25]],h:["Siete reinos en un solo país.","Tiene el edificio más alto del mundo.","Construyó islas con forma de palmera.","Dubái es su ciudad más famosa, pero no su capital."]},
+{n:"Catar",a:["qatar"],e:"🇶🇦",c:[["Granate","#8A1538",70],["Blanco","#FFFFFF",30]],h:["El primer país árabe en organizar un mundial.","Su bandera es la más 'ancha' del mundo en proporción.","Una cadena de nueve picos separa sus colores.","Su capital es Doha."]},
+{n:"Baréin",a:["bahrein"],e:"🇧🇭",c:[["Rojo","#CE1126",70],["Blanco","#FFFFFF",30]],h:["Un archipiélago unido a Arabia por un puente.","Fue el centro mundial de las perlas.","Cinco triángulos blancos marcan su bandera.","Abre el calendario de la Fórmula 1 casi cada año."]},
+{n:"Kuwait",a:[],e:"🇰🇼",c:[["Verde","#007A3D",28],["Blanco","#FFFFFF",28],["Rojo","#CE1126",28],["Negro","#000000",16]],h:["Fue invadido por su vecino en 1990.","Sus torres de agua son su símbolo moderno.","Su moneda es la más cara del mundo.","Está entre Irak y Arabia Saudita."]},
+{n:"Turquía",a:["turquia"],e:"🇹🇷",c:[["Rojo","#E30A17",92],["Blanco","#FFFFFF",8]],h:["Su ciudad más grande está en dos continentes.","Los globos de Capadocia son su postal.","El café y el baño llevan su nombre.","Su ciudad más famosa fue Constantinopla."]},
+{n:"Georgia",a:[],e:"🇬🇪",c:[["Blanco","#FFFFFF",78],["Rojo","#FF0000",22]],h:["Presume ser la cuna del vino.","Comparte nombre con un estado de EE.UU.","Cinco cruces marcan su bandera.","Su capital es Tiflis."]},
+{n:"Armenia",a:[],e:"🇦🇲",c:[["Rojo","#D90012",33],["Azul","#0033A0",34],["Naranja","#F2A800",33]],h:["Fue el primer país en adoptar el cristianismo.","Un monte bíblico, hoy en otro país, es su símbolo.","El damasco es su fruta nacional.","Su capital es Ereván."]},
+{n:"Azerbaiyán",a:["azerbaiyan"],e:"🇦🇿",c:[["Celeste","#00B5E2",33],["Rojo","#EF3340",32],["Verde","#509E2F",33],["Blanco","#FFFFFF",2]],h:["Lo llaman la tierra del fuego.","Su capital corre un Gran Premio callejero.","El caviar del Caspio sale de sus costas.","Su capital es Bakú."]},
+{n:"Kazajistán",a:["kazajistan","kazajstan"],e:"🇰🇿",c:[["Celeste","#00AFCA",92],["Dorado","#FEC50C",8]],h:["El país sin salida al mar más grande del mundo.","De allí despegan los cohetes rusos.","Las manzanas se originaron en su territorio.","Es el noveno país más grande del mundo."]},
+{n:"Uzbekistán",a:["uzbekistan"],e:"🇺🇿",c:[["Celeste","#0099B5",32],["Blanco","#FFFFFF",32],["Verde","#1EB53A",32],["Rojo","#CE1126",4]],h:["Samarcanda fue joya de la Ruta de la Seda.","Uno de los dos países doblemente sin salida al mar.","Sus mezquitas azules deslumbran.","Su capital es Taskent."]},
+{n:"Turkmenistán",a:["turkmenistan"],e:"🇹🇲",c:[["Verde","#00843D",85],["Rojo","#C8102E",12],["Blanco","#FFFFFF",3]],h:["Un cráter de gas arde allí desde los años 70.","Sus alfombras aparecen en la propia bandera.","Uno de los países más cerrados del mundo.","Su capital de mármol blanco es Asjabad."]},
+{n:"Kirguistán",a:["kirguistan","kirguizistan"],e:"🇰🇬",c:[["Rojo","#E8112D",92],["Amarillo","#FFEF00",8]],h:["Un sol con la corona de una yurta centra su bandera.","Sus montañas Tian Shan lo cubren casi entero.","La épica de Manas es su poema nacional.","Su capital es Biskek."]},
+{n:"Tayikistán",a:["tayikistan"],e:"🇹🇯",c:[["Rojo","#CC0000",30],["Blanco","#FFFFFF",38],["Verde","#006600",30],["Dorado","#F8C300",2]],h:["Su idioma es pariente del persa, no del turco.","Las montañas del Pamir son su techo.","El país más pobre de la ex Unión Soviética.","Su capital es Dusambé."]},
+{n:"Vietnam",a:[],e:"🇻🇳",c:[["Rojo","#DA251D",95],["Amarillo","#FFFF00",5]],h:["Tiene forma de S alargada.","Gran exportador mundial de café.","Su sopa más famosa se llama pho.","Su guerra más conocida terminó en 1975."]},
+{n:"Laos",a:[],e:"🇱🇦",c:[["Rojo","#CE1126",50],["Azul","#002868",42],["Blanco","#FFFFFF",8]],h:["El único país sin salida al mar del sudeste asiático.","Una luna llena sobre el Mekong ilustra su bandera.","Es el país más bombardeado de la historia per cápita.","Su capital es Vientián."]},
+{n:"Camboya",a:[],e:"🇰🇭",c:[["Azul","#032EA1",50],["Rojo","#E00025",40],["Blanco","#FFFFFF",10]],h:["Es la única bandera con un edificio.","Su templo más famoso es el mayor complejo religioso.","Sufrió el régimen de los jemeres rojos.","Su capital es Nom Pen."]},
+{n:"Tailandia",a:[],e:"🇹🇭",c:[["Rojo","#EF3340",33.3],["Blanco","#FFFFFF",33.3],["Azul","#00247D",33.4]],h:["Nunca fue colonizado por europeos.","Antes se llamaba Siam.","Templos dorados y pad thai lo definen.","Su capital tiene el nombre oficial más largo del mundo."]},
+{n:"Myanmar",a:["birmania"],e:"🇲🇲",c:[["Amarillo","#FECB00",32],["Verde","#34B233",32],["Rojo","#EA2839",32],["Blanco","#FFFFFF",4]],h:["Cambió de nombre en 1989.","Miles de pagodas doradas cubren Bagan.","Su ciudad más grande es Rangún.","Está entre India, China y Tailandia."]},
+{n:"Malasia",a:["malaysia"],e:"🇲🇾",c:[["Rojo","#CC0001",35],["Blanco","#FFFFFF",33],["Azul","#010066",25],["Amarillo","#FFCC00",7]],h:["Sus torres gemelas fueron las más altas del mundo.","Mitad península, mitad isla de Borneo.","Su bandera se parece sospechosamente a otra con estrellas.","Su capital es Kuala Lumpur."]},
+{n:"Singapur",a:["singapore"],e:"🇸🇬",c:[["Rojo","#EE2536",52],["Blanco","#FFFFFF",48]],h:["Una ciudad que es un país entero.","Multa por tirar chicles al piso.","Su aeropuerto tiene una cascada interior.","Un león marino escupe agua como símbolo."]},
+{n:"Indonesia",a:[],e:"🇮🇩",c:[["Rojo","#CE1126",50],["Blanco","#FFFFFF",50]],h:["El archipiélago más grande del mundo.","Tiene más volcanes activos que nadie.","Bali es su isla más visitada.","Su bandera es la de Polonia... invertida."]},
+{n:"Filipinas",a:[],e:"🇵🇭",c:[["Azul","#0038A8",32],["Rojo","#CE1126",32],["Blanco","#FFFFFF",30],["Dorado","#FCD116",6]],h:["Lleva el nombre de un rey español.","Su bandera se iza al revés en tiempos de guerra.","Más de 7.000 islas la componen.","Su capital es Manila."]},
+{n:"Brunéi",a:["brunei"],e:"🇧🇳",c:[["Amarillo","#F7E017",62],["Blanco","#FFFFFF",16],["Negro","#000000",12],["Rojo","#CF1126",10]],h:["Un sultanato diminuto en la isla de Borneo.","Su sultán fue el hombre más rico del mundo.","No cobra impuesto a la renta.","Está rodeado por Malasia."]},
+{n:"Timor Oriental",a:["timor"],e:"🇹🇱",c:[["Rojo","#DC241F",70],["Negro","#000000",18],["Amarillo","#FFC726",10],["Blanco","#FFFFFF",2]],h:["Uno de los países más jóvenes del mundo.","Su idioma oficial es el portugués, en pleno sudeste asiático.","Comparte isla con Indonesia.","Su capital es Dili."]},
+/* ---- ÁFRICA ---- */
+{n:"Marruecos",a:[],e:"🇲🇦",c:[["Rojo","#C1272D",96],["Verde","#006233",4]],h:["Está a solo 14 km de Europa.","Sus zocos y su té de menta son legendarios.","Casablanca es su ciudad más grande.","Marrakech le da el apodo de país rojo."]},
+{n:"Argelia",a:[],e:"🇩🇿",c:[["Verde","#006233",50],["Blanco","#FFFFFF",42],["Rojo","#D21034",8]],h:["El país más grande de África.","El Sahara cubre más del 80% de su territorio.","Zidane tiene raíces allí.","Su capital comparte nombre con el país."]},
+{n:"Túnez",a:["tunez"],e:"🇹🇳",c:[["Rojo","#E70013",88],["Blanco","#FFFFFF",12]],h:["Allí empezó la Primavera Árabe.","Cartago quedaba en su territorio.","Escenas de Star Wars se filmaron en su desierto.","Su capital comparte nombre con el país."]},
+{n:"Libia",a:[],e:"🇱🇾",c:[["Rojo","#E70013",25],["Negro","#000000",48],["Verde","#239E46",25],["Blanco","#FFFFFF",2]],h:["Durante décadas su bandera fue solo verde.","El Sahara cubre casi todo su territorio.","Gadafi lo gobernó 42 años.","Su capital es Trípoli."]},
+{n:"Egipto",a:[],e:"🇪🇬",c:[["Rojo","#CE1126",33],["Blanco","#FFFFFF",31],["Negro","#000000",33],["Dorado","#C09300",3]],h:["Casi toda su población vive junto a un solo río.","Un canal suyo conecta dos mares.","Sus faraones construyeron tumbas monumentales.","La esfinge custodia sus pirámides."]},
+{n:"Sudán",a:["sudan"],e:"🇸🇩",c:[["Rojo","#D21034",30],["Blanco","#FFFFFF",28],["Negro","#000000",30],["Verde","#007229",12]],h:["Tiene más pirámides que su vecino famoso.","Dos Nilos se unen en su capital.","Se partió en dos en 2011.","Su capital es Jartum."]},
+{n:"Sudán del Sur",a:["sudan del sur"],e:"🇸🇸",c:[["Negro","#000000",26],["Rojo","#DA121A",26],["Verde","#078930",26],["Azul","#0F47AF",14],["Dorado","#FCDD09",6],["Blanco","#FFFFFF",2]],h:["El país más joven del mundo.","Nació de una separación en 2011.","El Nilo Blanco lo atraviesa.","Su capital es Yuba."]},
+{n:"Etiopía",a:["etiopia"],e:"🇪🇹",c:[["Verde","#078930",33],["Amarillo","#FCDD09",30],["Rojo","#DA121A",33],["Azul","#0F47AF",4]],h:["Nunca fue colonizado, salvo una breve ocupación.","El café se descubrió allí, según la leyenda.","Su calendario va unos 7 años atrás del nuestro.","Lucy, el fósil famoso, apareció allí."]},
+{n:"Eritrea",a:[],e:"🇪🇷",c:[["Rojo","#EA0437",40],["Verde","#12AD2B",30],["Celeste","#4189DD",27],["Dorado","#FFC726",3]],h:["Su nombre viene del mar que la baña.","Fue colonia italiana y aún se nota en su capital.","Se independizó de Etiopía en 1993.","Su capital es Asmara."]},
+{n:"Yibuti",a:["djibouti","yibuti"],e:"🇩🇯",c:[["Celeste","#6AB2E7",40],["Verde","#12AD2B",35],["Blanco","#FFFFFF",23],["Rojo","#D7141A",2]],h:["Vive de su puerto y de bases militares extranjeras.","Custodia la entrada al Mar Rojo.","Su lago Assal es el punto más bajo de África.","Su capital comparte nombre con el país."]},
+{n:"Somalia",a:[],e:"🇸🇴",c:[["Celeste","#4189DD",95],["Blanco","#FFFFFF",5]],h:["El cuerno de África lleva su forma.","Tiene la costa más larga de África continental.","Una sola estrella blanca centra su bandera.","Su capital es Mogadiscio."]},
+{n:"Kenia",a:["kenya"],e:"🇰🇪",c:[["Negro","#000000",28],["Rojo","#BB0000",26],["Verde","#006600",28],["Blanco","#FFFFFF",12],["Escudo","#8B4513",6]],h:["Sus corredores de fondo dominan los maratones.","Un escudo masái centra su bandera.","La gran migración de ñus cruza su territorio.","Su capital es Nairobi."]},
+{n:"Uganda",a:[],e:"🇺🇬",c:[["Negro","#000000",30],["Amarillo","#FCDC04",30],["Rojo","#D90000",30],["Blanco","#FFFFFF",10]],h:["Churchill la llamó 'la perla de África'.","Una grulla coronada es su ave nacional.","El Nilo nace en su lago más grande.","Su capital es Kampala."]},
+{n:"Tanzania",a:[],e:"🇹🇿",c:[["Verde","#1EB53A",38],["Celeste","#00A3DD",38],["Negro","#000000",18],["Amarillo","#FCD116",6]],h:["La montaña más alta de África está allí.","Zanzíbar es su archipiélago de especias.","El Serengueti es su parque más famoso.","Freddie Mercury nació en su isla."]},
+{n:"Ruanda",a:["rwanda"],e:"🇷🇼",c:[["Celeste","#00A1DE",48],["Amarillo","#FAD201",26],["Verde","#20603D",24],["Sol","#E5BE01",2]],h:["El país de las mil colinas.","Los gorilas de montaña habitan sus volcanes.","Prohibió las bolsas plásticas antes que casi nadie.","Su capital es Kigali."]},
+{n:"Burundi",a:[],e:"🇧🇮",c:[["Rojo","#CE1126",40],["Verde","#1EB53A",32],["Blanco","#FFFFFF",28]],h:["Uno de los países más pequeños de África continental.","Tres estrellas rojas centran su bandera.","El tambor es patrimonio de su cultura.","Está entre Ruanda, Tanzania y el Congo."]},
+{n:"República Democrática del Congo",a:["rd congo","rdc","congo kinshasa"],e:"🇨🇩",c:[["Celeste","#007FFF",80],["Rojo","#CE1021",12],["Amarillo","#F7D618",8]],h:["El segundo país más grande de África.","Su río es el más profundo del mundo.","Antes se llamó Zaire.","Su capital es Kinshasa."]},
+{n:"República del Congo",a:["congo","congo brazzaville"],e:"🇨🇬",c:[["Verde","#009543",40],["Amarillo","#FBDE4A",20],["Rojo","#DC241F",40]],h:["No confundir con su vecino gigante.","Su capital mira a Kinshasa cruzando el río.","Los colores panafricanos cruzan su bandera en diagonal.","Su capital es Brazzaville."]},
+{n:"Gabón",a:["gabon"],e:"🇬🇦",c:[["Verde","#009E60",33],["Amarillo","#FCD116",34],["Azul","#3A75C4",33]],h:["Casi el 90% de su territorio es selva.","El ecuador lo atraviesa.","Su franja amarilla representa justamente esa línea.","Su capital es Libreville."]},
+{n:"Guinea Ecuatorial",a:[],e:"🇬🇶",c:[["Verde","#3E9A00",32],["Blanco","#FFFFFF",30],["Rojo","#E32118",30],["Azul","#0073CE",6],["Escudo","#B7B7B7",2]],h:["El único país africano de habla hispana.","Su capital está en una isla, no en el continente.","El petróleo lo hizo rico, pero desigual.","Su capital es Malabo."]},
+{n:"Camerún",a:["camerun"],e:"🇨🇲",c:[["Verde","#007A5E",33],["Rojo","#CE1126",34],["Amarillo","#FCD116",33]],h:["Lo llaman 'África en miniatura'.","Sus leones indomables rugen en los mundiales.","Su nombre viene de unos camarones portugueses.","Su capital es Yaundé."]},
+{n:"Nigeria",a:[],e:"🇳🇬",c:[["Verde","#008751",67],["Blanco","#FFFFFF",33]],h:["El país más poblado de África.","Su industria de cine se llama Nollywood.","Un gran río le da nombre.","Lagos es su ciudad más grande, pero no su capital."]},
+{n:"Níger",a:["niger"],e:"🇳🇪",c:[["Naranja","#E05206",36],["Blanco","#FFFFFF",31],["Verde","#0DB02B",33]],h:["No confundir con su vecino más poblado.","El Sahara cubre la mayor parte de su territorio.","Un círculo naranja representa su sol implacable.","Su capital es Niamey."]},
+{n:"Chad",a:[],e:"🇹🇩",c:[["Azul","#002664",33],["Amarillo","#FECB00",34],["Rojo","#C60C30",33]],h:["Su bandera es casi idéntica a la de Rumania.","Un lago que se encoge le da nombre.","Está en el corazón de África, sin salida al mar.","Su capital es Yamena."]},
+{n:"República Centroafricana",a:["centroafrica","rep centroafricana"],e:"🇨🇫",c:[["Azul","#003082",23],["Blanco","#FFFFFF",23],["Verde","#289728",23],["Amarillo","#FFCE00",23],["Rojo","#D21034",8]],h:["Su nombre dice exactamente dónde está.","Una franja roja vertical corta sus cuatro colores.","Es uno de los países menos visitados del mundo.","Su capital es Bangui."]},
+{n:"Benín",a:["benin"],e:"🇧🇯",c:[["Verde","#008751",40],["Amarillo","#FCD116",30],["Rojo","#E8112D",30]],h:["Cuna del vudú.","Antes se llamaba Dahomey.","Sus amazonas guerreras inspiraron películas.","Su capital oficial es Porto-Novo."]},
+{n:"Togo",a:[],e:"🇹🇬",c:[["Verde","#006A4E",36],["Amarillo","#FFCE00",34],["Rojo","#D21034",26],["Blanco","#FFFFFF",4]],h:["Uno de los países más angostos de África.","Su nombre significa 'a orillas del agua'.","Cinco franjas por sus cinco regiones.","Su capital es Lomé."]},
+{n:"Ghana",a:[],e:"🇬🇭",c:[["Rojo","#CE1126",33],["Amarillo","#FCD116",31],["Verde","#006B3F",33],["Negro","#000000",3]],h:["El primer país subsahariano en independizarse.","Antes se llamaba Costa de Oro.","Una estrella negra centra su bandera.","Su capital es Acra."]},
+{n:"Costa de Marfil",a:["costa marfil"],e:"🇨🇮",c:[["Naranja","#F77F00",33],["Blanco","#FFFFFF",34],["Verde","#009E60",33]],h:["El mayor productor de cacao del mundo.","Su bandera es la de Irlanda... al revés.","Su nombre recuerda un comercio colonial.","Su capital oficial es Yamusukro."]},
+{n:"Liberia",a:[],e:"🇱🇷",c:[["Rojo","#BF0A30",50],["Blanco","#FFFFFF",41],["Azul","#002868",9]],h:["Fue fundado por esclavos liberados de América.","Su bandera copia a la de EE.UU. con una estrella.","La primera presidenta electa de África gobernó allí.","Su capital es Monrovia."]},
+{n:"Sierra Leona",a:[],e:"🇸🇱",c:[["Verde","#1EB53A",33],["Blanco","#FFFFFF",34],["Celeste","#0072C6",33]],h:["Su nombre significa 'montaña de leones' en un idioma latino.","Sus diamantes protagonizaron una película.","Fue refugio de esclavos liberados británicos.","Su capital es Freetown."]},
+{n:"Guinea",a:[],e:"🇬🇳",c:[["Rojo","#CE1126",33],["Amarillo","#FCD116",34],["Verde","#009460",33]],h:["No confundir con sus dos vecinas de nombre parecido.","Tiene las mayores reservas de bauxita del mundo.","Su bandera es la de Mali... invertida.","Su capital es Conakri."]},
+{n:"Guinea-Bisáu",a:["guinea bisau"],e:"🇬🇼",c:[["Rojo","#CE1126",33],["Amarillo","#FCD116",32],["Verde","#009E49",33],["Negro","#000000",2]],h:["Su nombre incluye a su capital para distinguirse.","Fue colonia portuguesa.","Un archipiélago de 88 islas le pertenece.","Está entre Senegal y Guinea."]},
+{n:"Senegal",a:[],e:"🇸🇳",c:[["Verde","#00853F",34],["Amarillo","#FDEF42",33],["Rojo","#E31B23",33]],h:["La punta más occidental de África continental.","Un famoso rally llevaba el nombre de su capital.","La isla de Gorea recuerda la trata de esclavos.","Su capital es Dakar."]},
+{n:"Gambia",a:[],e:"🇬🇲",c:[["Rojo","#CE1126",30],["Azul","#0C1C8C",22],["Verde","#3A7728",30],["Blanco","#FFFFFF",18]],h:["El país más pequeño de África continental.","Su territorio abraza un solo río.","Está casi completamente rodeado por Senegal.","Su capital es Banjul."]},
+{n:"Mali",a:["malí"],e:"🇲🇱",c:[["Verde","#14B53A",33],["Amarillo","#FCD116",34],["Rojo","#CE1126",33]],h:["Tombuctú fue su ciudad legendaria de oro y libros.","Su rey Mansa Musa fue quizás el hombre más rico de la historia.","Su bandera es la de Guinea... invertida.","Su capital es Bamako."]},
+{n:"Burkina Faso",a:["burkina"],e:"🇧🇫",c:[["Rojo","#EF2B2D",48],["Verde","#009E49",48],["Amarillo","#FCD116",4]],h:["Su nombre significa 'la tierra de los hombres íntegros'.","Antes se llamaba Alto Volta.","Sankara, su líder revolucionario, es ícono africano.","Su capital es Uagadugú."]},
+{n:"Mauritania",a:[],e:"🇲🇷",c:[["Verde","#00A95C",78],["Dorado","#FFD700",10],["Rojo","#D01C1F",12]],h:["Un 'ojo del Sahara' visible desde el espacio está allí.","Fue el último país en abolir la esclavitud.","Un tren de hierro de 2,5 km cruza su desierto.","Su capital es Nuakchot."]},
+{n:"Cabo Verde",a:[],e:"🇨🇻",c:[["Azul","#003893",68],["Blanco","#FFFFFF",17],["Rojo","#CF2027",8],["Amarillo","#F7D116",7]],h:["Un archipiélago frente a Senegal.","La morna, su música, tiene su propia diva: Cesária.","Fue colonia portuguesa.","Su capital es Praia."]},
+{n:"Santo Tomé y Príncipe",a:["santo tome"],e:"🇸🇹",c:[["Verde","#12AD2B",45],["Amarillo","#FFCE00",35],["Rojo","#D21034",15],["Negro","#000000",5]],h:["El segundo país más pequeño de África.","Dos islas con nombres de santos.","Su cacao fue el motor colonial.","Está en el golfo de Guinea."]},
+{n:"Angola",a:[],e:"🇦🇴",c:[["Rojo","#CC092F",48],["Negro","#000000",48],["Amarillo","#FFCB00",4]],h:["Su bandera recuerda a la hoz y el martillo.","Fue colonia portuguesa hasta 1975.","Su capital fue la ciudad más cara del mundo para expatriados.","Su capital es Luanda."]},
+{n:"Zambia",a:[],e:"🇿🇲",c:[["Verde","#198A00",75],["Rojo","#DE2010",8],["Negro","#000000",8],["Naranja","#EF7D00",9]],h:["Comparte las cataratas 'el humo que truena'.","Un águila pescadora vuela en su bandera.","El cobre es su gran riqueza.","Su capital es Lusaka."]},
+{n:"Zimbabue",a:["zimbabwe"],e:"🇿🇼",c:[["Verde","#319208",24],["Amarillo","#FFD200",24],["Rojo","#DE2010",24],["Negro","#000000",12],["Blanco","#FFFFFF",16]],h:["Unas ruinas de piedra le dan nombre.","Sufrió una hiperinflación de billetes de billones.","Antes se llamaba Rodesia.","Su capital es Harare."]},
+{n:"Malaui",a:["malawi"],e:"🇲🇼",c:[["Negro","#000000",28],["Rojo","#CE1126",38],["Verde","#339E35",34]],h:["Un lago ocupa un quinto de su territorio.","Un sol naciente rojo corona su bandera.","Lo llaman 'el corazón cálido de África'.","Su capital es Lilongüe."]},
+{n:"Mozambique",a:[],e:"🇲🇿",c:[["Verde","#009A00",28],["Negro","#000000",24],["Amarillo","#FFCA00",28],["Rojo","#D21034",16],["Blanco","#FFFFFF",4]],h:["Su bandera es la única con un fusil moderno.","Fue colonia portuguesa.","Su costa mira al canal que la separa de Madagascar.","Su capital es Maputo."]},
+{n:"Madagascar",a:[],e:"🇲🇬",c:[["Blanco","#FFFFFF",33],["Rojo","#FC3D32",34],["Verde","#007E3A",33]],h:["La cuarta isla más grande del mundo.","Sus lémures no viven en ningún otro lugar.","Sus baobabs forman una avenida famosa.","Una película animada lleva su nombre."]},
+{n:"Comoras",a:["comores"],e:"🇰🇲",c:[["Amarillo","#FFC61E",20],["Blanco","#FFFFFF",20],["Rojo","#EF3340",20],["Azul","#003DA5",20],["Verde","#009543",20]],h:["Lo llaman las islas del perfume por su ylang-ylang.","Cuatro estrellas por cuatro islas, aunque una no le pertenece.","Está entre Madagascar y Mozambique.","Su capital es Moroni."]},
+{n:"Mauricio",a:["islas mauricio"],e:"🇲🇺",c:[["Rojo","#EA2839",25],["Azul","#1A206D",25],["Amarillo","#FFD500",25],["Verde","#00A551",25]],h:["El dodo vivía solo allí... hasta que no.","Su bandera es la única nacional con cuatro franjas horizontales.","Mark Twain dijo que el paraíso fue copiado de ella.","Su capital es Port Louis."]},
+{n:"Seychelles",a:[],e:"🇸🇨",c:[["Rojo","#D62828",25],["Azul","#003F87",20],["Amarillo","#FCD856",20],["Blanco","#FFFFFF",17],["Verde","#007A3D",18]],h:["Sus rayos de colores salen desde una esquina.","El coco de mar, la semilla más grande, crece allí.","Es el país menos poblado de África.","Su capital es Victoria."]},
+{n:"Botsuana",a:["botswana"],e:"🇧🇼",c:[["Celeste","#75AADB",75],["Negro","#000000",17],["Blanco","#FFFFFF",8]],h:["El delta del Okavango muere en su desierto.","Es el mayor productor de diamantes por valor.","Sus colores homenajean a la cebra.","Su capital es Gaborone."]},
+{n:"Namibia",a:[],e:"🇳🇦",c:[["Azul","#003580",30],["Rojo","#D21034",25],["Verde","#009543",30],["Blanco","#FFFFFF",12],["Dorado","#FFCE00",3]],h:["Sus dunas rojas son de las más altas del mundo.","Un desierto costero le da nombre.","Fue colonia alemana.","Su capital es Windhoek."]},
+{n:"Sudáfrica",a:["sudafrica"],e:"🇿🇦",c:[["Verde","#007749",25],["Negro","#000000",10],["Dorado","#FFB612",8],["Blanco","#FFFFFF",17],["Rojo","#E03C31",20],["Azul","#001489",20]],h:["Tiene tres capitales.","Allí se hallaron los diamantes más grandes.","Mandela pasó 27 años preso antes de gobernarlo.","Organizó el primer mundial africano."]},
+{n:"Lesoto",a:["lesotho"],e:"🇱🇸",c:[["Azul","#00209F",30],["Blanco","#FFFFFF",40],["Verde","#009543",28],["Negro","#000000",2]],h:["Está completamente rodeado por otro país.","Todo su territorio supera los 1.000 metros de altura.","Un sombrero tradicional centra su bandera.","Su capital es Maseru."]},
+{n:"Esuatini",a:["suazilandia","eswatini"],e:"🇸🇿",c:[["Azul","#3E5EB9",30],["Rojo","#B10C0C",35],["Amarillo","#FFD900",10],["Blanco","#FFFFFF",15],["Negro","#000000",10]],h:["Cambió de nombre en 2018.","Una de las últimas monarquías absolutas.","Un escudo de piel de vaca centra su bandera.","Está entre Sudáfrica y Mozambique."]},
+/* ---- OCEANÍA ---- */
+{n:"Australia",a:[],e:"🇦🇺",c:[["Azul","#012169",89],["Blanco","#FFFFFF",8],["Rojo","#E4002B",3]],h:["País y continente a la vez.","Tiene más canguros que habitantes.","Su arrecife de coral se ve desde el espacio.","Su ópera más famosa parece un barco a vela."]},
+{n:"Nueva Zelanda",a:["nueva zelandia"],e:"🇳🇿",c:[["Azul","#012169",88],["Rojo","#C8102E",7],["Blanco","#FFFFFF",5]],h:["Allí se filmó la Tierra Media.","Sus kiwis no son solo frutas.","Su haka intimida antes de cada partido.","Fue el primer país donde votaron las mujeres."]},
+{n:"Papúa Nueva Guinea",a:["papua"],e:"🇵🇬",c:[["Rojo","#CE1126",45],["Negro","#000000",45],["Amarillo","#FCD116",8],["Blanco","#FFFFFF",2]],h:["Se hablan más de 800 idiomas allí.","Un ave del paraíso vuela en su bandera.","Comparte isla con Indonesia.","Su capital es Port Moresby."]},
+{n:"Fiyi",a:["fiji"],e:"🇫🇯",c:[["Celeste","#68BFE5",82],["Rojo","#C8102E",8],["Blanco","#FFFFFF",6],["Azul","#012169",4]],h:["Más de 300 islas en el Pacífico Sur.","Su agua embotellada es famosa mundialmente.","El rugby seven es su orgullo olímpico.","Su capital es Suva."]},
+{n:"Islas Salomón",a:["salomon"],e:"🇸🇧",c:[["Verde","#215B33",42],["Azul","#0051BA",42],["Amarillo","#FCD116",10],["Blanco","#FFFFFF",6]],h:["Llevan el nombre de un rey bíblico.","Guadalcanal fue escenario de una batalla clave.","Cinco estrellas por sus provincias originales.","Su capital es Honiara."]},
+{n:"Vanuatu",a:[],e:"🇻🇺",c:[["Rojo","#D21034",34],["Verde","#009543",34],["Negro","#000000",22],["Amarillo","#FDCE12",10]],h:["Allí nació el bungee jumping, con lianas.","Un colmillo de cerdo enrollado adorna su bandera.","Antes se llamaba Nuevas Hébridas.","Su capital es Port Vila."]},
+{n:"Samoa",a:[],e:"🇼🇸",c:[["Rojo","#CE1126",75],["Azul","#002B7F",20],["Blanco","#FFFFFF",5]],h:["Se saltó un día entero al cambiar de huso horario.","El tatuaje tradicional es rito de paso.","El autor de 'La isla del tesoro' murió allí.","Su capital es Apia."]},
+{n:"Tonga",a:[],e:"🇹🇴",c:[["Rojo","#C10000",78],["Blanco","#FFFFFF",22]],h:["La única monarquía del Pacífico.","Nunca perdió su soberanía ante potencias coloniales.","Su abanderado aceitado fue viral en unos JJ.OO.","Su capital es Nukualofa."]},
+{n:"Kiribati",a:[],e:"🇰🇮",c:[["Rojo","#CE1126",50],["Azul","#003F87",25],["Blanco","#FFFFFF",20],["Dorado","#FCD116",5]],h:["El primer país en recibir cada año nuevo.","El cambio climático amenaza con hundirlo.","Una fragata vuela sobre su sol naciente.","Su capital es Tarawa del Sur."]},
+{n:"Tuvalu",a:[],e:"🇹🇻",c:[["Celeste","#75B2DD",75],["Azul","#012169",10],["Amarillo","#FCD116",8],["Blanco","#FFFFFF",5],["Rojo","#C8102E",2]],h:["Uno de los países menos visitados del mundo.","Vende su dominio de internet .tv.","Nueve islas, nueve estrellas.","Su capital es Funafuti."]},
+{n:"Nauru",a:[],e:"🇳🇷",c:[["Azul","#002B7F",90],["Amarillo","#FFC61E",6],["Blanco","#FFFFFF",4]],h:["La república más pequeña del mundo.","Se hizo rica con fosfato... y lo gastó todo.","No tiene capital oficial.","Una línea amarilla marca el ecuador en su bandera."]},
+{n:"Palaos",a:["palau"],e:"🇵🇼",c:[["Celeste","#4AADD6",78],["Amarillo","#FFDE00",22]],h:["Su bandera parece la de Japón en celeste y amarillo.","Un lago lleno de medusas sin aguijón es su joya.","Creó el primer santuario de tiburones del mundo.","Está en Micronesia."]},
+{n:"Micronesia",a:["estados federados de micronesia"],e:"🇫🇲",c:[["Celeste","#75B2DD",92],["Blanco","#FFFFFF",8]],h:["Cuatro estrellas por cuatro estados insulares.","Su nombre significa 'islas pequeñas'.","Las ruinas de Nan Madol flotan sobre el mar.","Su capital es Palikir."]},
+{n:"Islas Marshall",a:["marshall"],e:"🇲🇭",c:[["Azul","#003893",78],["Naranja","#DD7500",11],["Blanco","#FFFFFF",11]],h:["Allí se hicieron pruebas nucleares en un atolón famoso.","Un bikini tomó el nombre de uno de sus atolones.","Dos franjas diagonales cruzan su bandera.","Su capital es Majuro."]}
+];
+
+/* ============ UTILIDADES ============ */
+const $=id=>document.getElementById(id);
+const norm=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z ]/g,"").trim().replace(/\s+/g," ");
+
+/* distancia de Levenshtein para tolerar errores de tipeo */
+function lev(a,b){
+  if(a===b)return 0;
+  const m=a.length,n=b.length;
+  if(!m)return n; if(!n)return m;
+  let prev=Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){
+    const cur=[i];
+    for(let j=1;j<=n;j++){
+      cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1));
+    }
+    prev=cur;
+  }
+  return prev[n];
+}
+const tol=len=>len<=4?1:len<=8?2:3;
+
+/* nombres normalizados precalculados */
+PAISES.forEach(p=>{p.keys=[norm(p.n),...p.a.map(norm)]});
+
+/* devuelve {pais, dist} del mejor candidato para el texto ingresado */
+function bestMatch(txt){
+  const g=norm(txt);
+  let best=null,bd=Infinity;
+  for(const p of PAISES){
+    for(const k of p.keys){
+      const d=lev(g,k);
+      if(d<bd){bd=d;best=p}
+      if(bd===0)return{pais:best,dist:0};
+    }
+  }
+  return{pais:best,dist:bd};
+}
+
+/* highscores en memoria (duran mientras la app esté abierta) */
+const HS={inf:0,time:0};
+let mode=null,score=0,tries=0,current=null,locked=false;
+let probados=new Set(); // respuestas ya intentadas en la ronda actual
+let timeLeft=60,timerId=null;
+let recientes=[]; // evita repetir banderas seguidas
+
+/* ============ GRÁFICO ============ */
+function drawPie(colores){
+  const svg=$("pie"); svg.innerHTML="";
+  const R=34,C=2*Math.PI*R;
+  let acc=0;
+  const orden=[...colores].sort((a,b)=>b[2]-a[2]);
+  orden.forEach(([,hex,p])=>{
+    const el=document.createElementNS("http://www.w3.org/2000/svg","circle");
+    el.setAttribute("class","seg");
+    el.setAttribute("cx",50);el.setAttribute("cy",50);el.setAttribute("r",R);
+    if(hex.toUpperCase()==="#FFFFFF"){ el.style.stroke="var(--whiteseg)"; }
+    else{ el.setAttribute("stroke",hex); }
+    el.setAttribute("stroke-width",22);
+    const len=p/100*C;
+    el.setAttribute("stroke-dasharray",`0 ${C}`);
+    el.setAttribute("stroke-dashoffset",-acc/100*C);
+    svg.appendChild(el);
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      el.setAttribute("stroke-dasharray",`${len} ${C-len}`);
+    }));
+    acc+=p;
+  });
+  $("legend").innerHTML=orden.map(([nom,hex,p])=>
+    `<div class="chip"><span class="sw" style="background:${hex}"></span>${nom}<span class="pct">${p}%</span></div>`).join("");
+}
+
+/* ============ RONDA ============ */
+function nextFlag(){
+  if(mode==="time"&&!timerId&&timeLeft>0){ timerId=setInterval(tick,1000); } /* reanuda el reloj */
+  let i;
+  do{ i=Math.floor(Math.random()*PAISES.length); }while(recientes.includes(i));
+  recientes.push(i); if(recientes.length>10)recientes.shift();
+  current=PAISES[i];
+  tries=0; locked=false; probados=new Set();
+  drawPie(current.c);
+  $("hints").innerHTML=""; $("toast").textContent=""; $("tried").innerHTML="";
+  $("result").classList.remove("on");
+  $("guessRow").style.display="flex"; $("btnSkip").style.display="";
+  $("input").value=""; $("input").focus();
+  renderDots();
+}
+function renderDots(){
+  $("dots").innerHTML=Array.from({length:5},(_,i)=>`<div class="dot ${i<tries?"used":""}"></div>`).join("");
+}
+function addHint(i){
+  if(i>=current.h.length)return;
+  const d=document.createElement("div");
+  d.className="hint";
+  d.innerHTML=`<b>pista ${i+1}</b>${current.h[i]}`;
+  $("hints").appendChild(d);
+}
+/* deriva el código ISO del país a partir de su emoji de bandera */
+function isoDeEmoji(e){
+  const cps=[...e].map(c=>c.codePointAt(0));
+  return cps.map(cp=>String.fromCharCode(cp-0x1F1E6+97)).join("");
+}
+/* si ninguna imagen carga, dibuja franjas con los colores del país */
+function bandasFallback(f){
+  const total=current.c.reduce((a,[,,p])=>a+p,0);
+  let x=0;
+  const rects=current.c.map(([,hex,p])=>{
+    const w=p/total*150;
+    const r=`<rect x="${x.toFixed(1)}" y="0" width="${(w+0.5).toFixed(1)}" height="100" fill="${hex}"/>`;
+    x+=w; return r;
+  }).join("");
+  f.innerHTML=`<svg width="150" height="100" viewBox="0 0 150 100" style="border:1px solid var(--linea)" role="img" aria-label="Colores de la bandera">${rects}</svg>`;
+}
+function reveal(ok,casi){
+  locked=true;
+  $("result").classList.add("on");
+  const iso=isoDeEmoji(current.e);
+  const cps=[...current.e].map(c=>c.codePointAt(0).toString(16)).join("-");
+  const fuentes=[
+    `https://flagcdn.com/w320/${iso}.png`,
+    `https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.0.3/assets/svg/${cps}.svg`
+  ];
+  const f=$("rFlag");
+  f.innerHTML="";
+  const img=document.createElement("img");
+  img.alt=`Bandera de ${current.n}`;
+  let intento=0;
+  img.onerror=()=>{
+    intento++;
+    if(intento<fuentes.length){ img.src=fuentes[intento]; }
+    else{ bandasFallback(f); }
+  };
+  img.src=fuentes[0];
+  f.appendChild(img);
+  $("rCountry").textContent=current.n;
+  const v=$("rVerdict");
+  v.textContent=ok?(casi?"¡correcto! (te perdonamos el tipeo)":"¡correcto!"):"era este...";
+  v.className="verdict "+(ok?"ok":"bad");
+  $("guessRow").style.display="none"; $("btnSkip").style.display="none";
+  if(mode==="time"){ clearInterval(timerId); timerId=null; } /* el reloj se pausa mientras mirás la bandera */
+  $("btnNext").focus();
+}
+
+/* ============ LÓGICA ============ */
+function guess(){
+  const txt=$("input").value;
+  if(locked||!txt.trim())return;
+  const g=norm(txt);
+  const {pais,dist}=bestMatch(g);
+  const interpretado=pais&&dist<=tol(g.length);
+  const ok=pais===current&&interpretado;
+  if(ok){
+    score++; updateHud();
+    reveal(true,dist>0);
+  }else{
+    /* ¿ya lo había probado? no gasta intento */
+    const key=interpretado?norm(pais.n):g;
+    if(probados.has(key)){
+      const t=$("toast");
+      t.textContent="ese ya lo probaste (mirá la lista)";
+      setTimeout(()=>{if(!locked)t.textContent=""},1600);
+      $("input").value=""; $("input").focus();
+      return;
+    }
+    probados.add(key);
+    const chip=document.createElement("span");
+    chip.className="t";
+    chip.textContent=interpretado?pais.n:txt.trim();
+    $("tried").appendChild(chip);
+
+    tries++; renderDots();
+    $("input").value=""; $("input").focus();
+    if(tries>=5){
+      if(mode==="inf"){score=0;updateHud();}
+      reveal(false);
+    }else{
+      const t=$("toast");
+      if(interpretado&&pais!==current){
+        t.textContent=`no, ese no es (leímos "${pais.n}")`;
+      }else{
+        t.textContent="no es ese...";
+      }
+      setTimeout(()=>{if(!locked)t.textContent=""},1600);
+      addHint(tries-1);
+    }
+  }
+}
+function updateHud(){
+  $("hudScore").innerHTML=(mode==="inf"?"racha":"puntos")+` <b>${score}</b>`;
+  const best=mode==="inf"?Math.max(HS.inf,score):Math.max(HS.time,score);
+  $("hudBest").innerHTML=`récord <b>${best}</b>`;
+  if(mode==="inf")HS.inf=Math.max(HS.inf,score);
+}
+
+/* ============ MODOS ============ */
+function start(m){
+  mode=m; score=0; recientes=[];
+  $("menu").style.display="none";
+  $("gameover").classList.remove("on");
+  $("game").classList.add("on");
+  $("hud").hidden=false;
+  $("hudTimer").hidden=m!=="time";
+  clearInterval(timerId);
+  if(m==="time"){ timeLeft=60; tick(); timerId=setInterval(tick,1000); }
+  updateHud();
+  nextFlag();
+}
+function tick(){
+  $("hudTimer").innerHTML=`tiempo <b>${timeLeft}</b>`;
+  $("hudTimer").classList.toggle("low",timeLeft<=10);
+  if(timeLeft<=0){endTimed();return}
+  timeLeft--;
+}
+function endTimed(){
+  clearInterval(timerId); timerId=null;
+  $("game").classList.remove("on");
+  $("hud").hidden=true;
+  const nuevo=score>HS.time;
+  if(nuevo)HS.time=score;
+  $("goScore").textContent=score;
+  $("goNewHs").hidden=!nuevo;
+  $("gameover").classList.add("on");
+  refreshMenuHs();
+  mode=null;
+}
+function backToMenu(){
+  clearInterval(timerId); timerId=null; mode=null;
+  $("game").classList.remove("on");
+  $("gameover").classList.remove("on");
+  $("hud").hidden=true;
+  refreshMenuHs();
+  $("menu").style.display="flex";
+}
+function refreshMenuHs(){
+  $("hsInf").textContent=HS.inf;
+  $("hsTime").textContent=HS.time;
+}
+
+/* ============ EVENTOS ============ */
+$("btnInf").addEventListener("click",()=>start("inf"));
+$("btnTime").addEventListener("click",()=>start("time"));
+$("btnGuess").addEventListener("click",guess);
+$("input").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();guess()}});
+$("btnNext").addEventListener("click",nextFlag);
+$("btnSkip").addEventListener("click",()=>{
+  if(locked)return;
+  if(mode==="inf"){score=0;updateHud()}
+  reveal(false);
+});
+$("logo").addEventListener("click",backToMenu);
+$("btnMenu").addEventListener("click",backToMenu);
+$("btnAgain").addEventListener("click",()=>start("time"));
+
+/* ---- modo claro / oscuro ---- */
+let dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
+function applyTheme(){
+  document.documentElement.setAttribute("data-theme",dark?"dark":"light");
+  $("btnTheme").textContent=dark?"☀":"☾";
+}
+$("btnTheme").addEventListener("click",()=>{dark=!dark;applyTheme()});
+applyTheme();
+</script>
+</body>
+</html>
